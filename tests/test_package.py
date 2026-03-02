@@ -1,8 +1,10 @@
 import importlib
 
 import thzdaqapi
+from thzdaqapi.Arduino.grid import GridDevice
+from thzdaqapi.Chopper.chopper_sync import Chopper
+from thzdaqapi.Scontel.sis_block import SisBlock
 from thzdaqapi.settings import ADAPTERS
-from thzdaqapi.store.state import state
 from thzdaqapi.utils.functions import import_class
 
 
@@ -21,6 +23,7 @@ def test_import_class_from_settings_mapping() -> None:
     assert klass is module.SocketAdapter
 
 
-def test_state_defaults_exist() -> None:
-    assert isinstance(state.VNA_POINTS, int)
-    assert isinstance(state.NI_PREFIX, str)
+def test_device_class_defaults_exist() -> None:
+    assert isinstance(GridDevice.DEFAULT_HOST, str)
+    assert isinstance(Chopper.DEFAULT_SERIAL_PORT, str)
+    assert isinstance(SisBlock.DEFAULT_PORT, int)

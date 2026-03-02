@@ -8,3 +8,5 @@ build/
 .pytest_cache/
 .ruff_cache/
 .pre-commit-cache/
+.env
+.env.*

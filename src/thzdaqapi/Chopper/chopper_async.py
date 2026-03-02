@@ -6,15 +6,13 @@
 # from pymodbus.payload import BinaryPayloadBuilder
 # from pymodbus.payload import BinaryPayloadDecoder
 #
-# from thzdaqapi.store.state import state
-#
 # logger = logging.getLogger(__name__)
 #
 #
 # class Chopper:
 #     def __init__(
 #         self,
-#         host: str = state.CHOPPER_HOST,
+#         host: str = "169.254.54.24",
 #         baudrate: int = 9600,
 #         slave_address: int = 1,
 #     ):
