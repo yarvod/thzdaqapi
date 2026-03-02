@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Any, Literal
 
 from thzdaqapi import settings
 from thzdaqapi.utils.classes import BaseInstrument
@@ -35,24 +35,18 @@ class Multimeter(BaseInstrument):
         host: str = "169.254.156.103",
         gpib: int = 26,
         adapter: str = settings.PROLOGIX_ETHERNET,
-        *args: object,
-        **kwargs: object,
+        *args: Any,
+        **kwargs: Any,
     ) -> None:
-        """Initialize device instance and configure connection parameters.
-
-        Args:
-            host: Method argument.
-            gpib: Method argument.
-            adapter: Method argument.
-        """
+        """Initialize Keithley 199 multimeter transport settings."""
         super().__init__(host, gpib, adapter, *args, **kwargs)
 
-    def idn(self) -> object:
-        """Return instrument identification string."""
+    def idn(self) -> str:
+        """Return device reply for `*IDN?` command."""
         return self.query("*IDN?")
 
-    def tst(self) -> object:
-        """Run a lightweight communication check and return status."""
+    def tst(self) -> str:
+        """Return response for `*TST?` command."""
         return self.query("*TST?")
 
     def test(self) -> bool:
@@ -61,23 +55,15 @@ class Multimeter(BaseInstrument):
         return "NDCV" in res
 
     def set_range(self, value: Literal["R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7"]) -> None:
-        """Set range on the device.
-
-        Args:
-            value: Method argument.
-        """
+        """Set measurement range (`R0`..`R7`)."""
         self.write(f"{value}X")
 
     def set_function(self, value: Literal["F0", "F1", "F2", "F3", "F4", "F5", "F6"]) -> None:
-        """Set function on the device.
-
-        Args:
-            value: Method argument.
-        """
+        """Select measurement function (`F0`..`F6`)."""
         self.write(f"{value}X")
 
     def get_voltage(self) -> float:
-        """Read current voltage from the device."""
+        """Parse current DC voltage value from device response."""
         res = self.idn()
         return float(res.replace("NDCV", ""))
 

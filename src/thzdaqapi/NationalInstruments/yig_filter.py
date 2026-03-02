@@ -1,5 +1,5 @@
 import json
-from typing import Optional
+from typing import Any
 
 import requests
 
@@ -28,50 +28,34 @@ class NiYIGManager:
         response = requests.get(self.url, headers=self.headers)
         return response.status_code == 200
 
-    def get_devices(self) -> object:
+    def get_devices(self) -> dict[str, Any]:
         """Read current devices from the device."""
         url = f"{self.url}/devices/"
         response = requests.get(url, headers=self.headers)
         return response.json()
 
-    def start_task(self, device: str = "Dev1") -> object:
-        """Execute `start_task` operation for this device.
-
-        Args:
-            device: Method argument.
-        """
+    def start_task(self, device: str = "Dev1") -> dict[str, Any]:
+        """Execute `start_task` operation for this device."""
         url = f"{self.url}/devices/{device}/start"
         response = requests.post(url, headers=self.headers)
         return response.json()
 
-    def stop_task(self, device: str = "Dev1") -> object:
-        """Execute `stop_task` operation for this device.
-
-        Args:
-            device: Method argument.
-        """
+    def stop_task(self, device: str = "Dev1") -> dict[str, Any]:
+        """Execute `stop_task` operation for this device."""
         url = f"{self.url}/devices/{device}/stop"
         response = requests.post(url, headers=self.headers)
         return response.json()
 
-    def close_task(self, device: str = "Dev1") -> object:
-        """Execute `close_task` operation for this device.
-
-        Args:
-            device: Method argument.
-        """
+    def close_task(self, device: str = "Dev1") -> dict[str, Any]:
+        """Execute `close_task` operation for this device."""
         url = f"{self.url}/devices/{device}/close"
         response = requests.post(url, headers=self.headers)
         return response.json()
 
-    def write_task(self, value: int, yig: YigSelector = "yig_1", device: str = "Dev1") -> object:
-        """Write task to the device interface.
-
-        Args:
-            value: Method argument.
-            yig: Method argument.
-            device: Method argument.
-        """
+    def write_task(
+        self, value: int, yig: YigSelector = "yig_1", device: str = "Dev1"
+    ) -> dict[str, Any]:
+        """Write task to the device interface."""
         value = int(value)
         url = f"{self.url}/devices/{device}/write/{yig}/"
         response = requests.post(
@@ -79,17 +63,13 @@ class NiYIGManager:
         )
         return response.json()
 
-    def device_reset(self, device: str = "Dev1") -> object:
-        """Execute `device_reset` operation for this device.
-
-        Args:
-            device: Method argument.
-        """
+    def device_reset(self, device: str = "Dev1") -> dict[str, Any]:
+        """Execute `device_reset` operation for this device."""
         url = f"{self.url}/devices/{device}/reset"
         response = requests.post(url, headers=self.headers)
         return response.json()
 
-    def set_frequency(self, frequency: Frequency, yig: YigSelector = "yig_1") -> Optional[float]:
+    def set_frequency(self, frequency: Frequency, yig: YigSelector = "yig_1") -> float | None:
         """Set frequency Hz directly"""
         value = round(
             linear(

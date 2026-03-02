@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Any, Literal
 
 from thzdaqapi import settings
 from thzdaqapi.device_types import HMP2030Channel
@@ -19,19 +19,13 @@ class PowerSupplyHMP2030(BaseInstrument):
         host: str = "169.254.0.30",
         gpib: int = None,
         adapter: str = settings.SOCKET_SINGLE,
-        *args: object,
-        **kwargs: object,
+        *args: Any,
+        **kwargs: Any,
     ) -> None:
-        """Initialize device instance and configure connection parameters.
-
-        Args:
-            host: Method argument.
-            gpib: Method argument.
-            adapter: Method argument.
-        """
+        """Initialize HMP2030 transport settings."""
         super().__init__(host, gpib, adapter, *args, **kwargs)
 
-    def idn(self) -> object:
+    def idn(self) -> str:
         """Return instrument identification string."""
         return self.query("*IDN?")
 
@@ -63,29 +57,17 @@ class PowerSupplyHMP2030(BaseInstrument):
         self.write(f"OUTPut:STATe {int_value}")
 
     def set_output_states(self, value: bool) -> None:
-        """Set output states on the device.
-
-        Args:
-            value: Method argument.
-        """
+        """Set output states on the device."""
         for channel in range(1, 4):
             self.set_output_state(channel, value)
 
     def set_global_output_state(self, value: bool) -> None:
-        """Set global output state on the device.
-
-        Args:
-            value: Method argument.
-        """
+        """Set global output state on the device."""
         int_value = 1 if value else 0
         self.write(f"OUTPut:GENeral {int_value}")
 
     def select_channels(self, value: bool) -> None:
-        """Execute `select_channels` operation for this device.
-
-        Args:
-            value: Method argument.
-        """
+        """Execute `select_channels` operation for this device."""
         int_value = 1 if value else 0
         self.write(f"OUTPut:SELect {int_value}")
 
@@ -97,69 +79,41 @@ class PowerSupplyHMP2030(BaseInstrument):
         return self.query("OUTPut:STATe?") == "1"
 
     def get_voltage(self, channel: HMP2030_CHANNEL_TYPES) -> float:
-        """Read current voltage from the device.
-
-        Args:
-            channel: Method argument.
-        """
+        """Read current voltage from the device."""
         self.set_channel(channel)
         return float(self.query("MEASure:SCALar:VOLTage?"))
 
     def get_current(self, channel: HMP2030_CHANNEL_TYPES) -> float:
-        """Read current current from the device.
-
-        Args:
-            channel: Method argument.
-        """
+        """Read current current from the device."""
         self.set_channel(channel)
         return float(self.query("MEASure:SCALar:CURRent?"))
 
-    def get_voltage_current(self, channel: HMP2030_CHANNEL_TYPES) -> tuple:
-        """Read current voltage current from the device.
-
-        Args:
-            channel: Method argument.
-        """
+    def get_voltage_current(self, channel: HMP2030_CHANNEL_TYPES) -> tuple[float, float]:
+        """Read measured `(voltage, current)` for selected channel."""
         self.set_channel(channel)
         voltage = float(self.query("MEASure:SCALar:VOLTage?"))
         current = float(self.query("MEASure:SCALar:CURRent?"))
         return voltage, current
 
     def get_source_voltage(self, channel: HMP2030_CHANNEL_TYPES) -> float:
-        """Read current source voltage from the device.
-
-        Args:
-            channel: Method argument.
-        """
+        """Read current source voltage from the device."""
         self.set_channel(channel)
         return float(self.query("SOURce:VOLTage:LEVel:AMPLitude?"))
 
     def get_source_current(self, channel: HMP2030_CHANNEL_TYPES) -> float:
-        """Read current source current from the device.
-
-        Args:
-            channel: Method argument.
-        """
+        """Read current source current from the device."""
         self.set_channel(channel)
         return float(self.query("SOURce:CURRent:LEVel:AMPLitude?"))
 
-    def get_source_voltage_current(self, channel: HMP2030_CHANNEL_TYPES) -> tuple:
-        """Read current source voltage current from the device.
-
-        Args:
-            channel: Method argument.
-        """
+    def get_source_voltage_current(self, channel: HMP2030_CHANNEL_TYPES) -> tuple[float, float]:
+        """Read configured source `(voltage, current)` for selected channel."""
         self.set_channel(channel)
         voltage = float(self.query("SOURce:VOLTage:LEVel:AMPLitude?"))
         current = float(self.query("SOURce:CURRent:LEVel:AMPLitude?"))
         return voltage, current
 
-    def measure_all(self, channel: HMP2030_CHANNEL_TYPES) -> tuple:
-        """Measure all and return the latest reading.
-
-        Args:
-            channel: Method argument.
-        """
+    def measure_all(self, channel: HMP2030_CHANNEL_TYPES) -> tuple[float, float, float]:
+        """Return measured `(voltage, current, power)` for selected channel."""
         voltage, current = self.get_voltage_current(channel)
         return voltage, current, voltage * current
 

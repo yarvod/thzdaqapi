@@ -1,8 +1,9 @@
 import logging
 import time
-from typing import Dict
+from typing import Any, Literal, TypedDict
 
 import numpy as np
+from numpy.typing import NDArray
 
 from thzdaqapi.settings import SOCKET
 from thzdaqapi.utils.classes import BaseInstrument
@@ -12,6 +13,15 @@ logger = logging.getLogger(__name__)
 VNA_DEFAULT_POINTS = 300
 VNA_DEFAULT_CHANNEL_FORMAT = "COMP"
 VNA_DEFAULT_POWER = -30
+
+
+class VNATraceData(TypedDict):
+    array: NDArray[np.complex128]
+    real: list[float]
+    imag: list[float]
+    freq: list[float]
+    parameter: str
+    power: float
 
 
 class VNABlock(BaseInstrument):
@@ -26,17 +36,10 @@ class VNABlock(BaseInstrument):
         gpib: int = None,
         adapter: str = SOCKET,
         port: int = 5025,
-        *args: object,
-        **kwargs: object,
+        *args: Any,
+        **kwargs: Any,
     ) -> None:
-        """Initialize device instance and configure connection parameters.
-
-        Args:
-            host: Method argument.
-            gpib: Method argument.
-            adapter: Method argument.
-            port: Method argument.
-        """
+        """Initialize device instance and configure connection parameters."""
         kwargs["port"] = port
         super().__init__(host, gpib, adapter, *args, **kwargs)
 
@@ -54,11 +57,7 @@ class VNABlock(BaseInstrument):
         return "Rohde&Schwarz,ZVA67-4Port" in result
 
     def set_sweep(self, points: int = VNA_DEFAULT_POINTS) -> None:
-        """Set sweep on the device.
-
-        Args:
-            points: Method argument.
-        """
+        """Set sweep on the device."""
         self.write(f"SWE:POIN {points}")
 
     def get_sweep(self) -> int:
@@ -66,47 +65,34 @@ class VNABlock(BaseInstrument):
         return int(self.query("SWE:POIN?", delay=0.05))
 
     def set_average_status(self, value: bool, channel: int = 1) -> None:
-        """Set average status on the device.
-
-        Args:
-            value: Method argument.
-            channel: Method argument.
-        """
+        """Set average status on the device."""
         status = "ON" if value else "OFF"
         self.write(f"SENSe{channel}:AVERage {status}")
 
     def set_average_count(self, value: int, channel: int = 1) -> None:
-        """Set average count on the device.
-
-        Args:
-            value: Method argument.
-            channel: Method argument.
-        """
+        """Set average count on the device."""
         self.write(f"SENSe{channel}:AVERage:COUNt {value}")
 
-    def set_channel_format(self, form: str = VNA_DEFAULT_CHANNEL_FORMAT) -> None:
-        """Set channel format on the device.
-
-        Args:
-            form: Method argument.
-        """
+    def set_channel_format(
+        self,
+        form: Literal[
+            "COMP", "MLOG", "MLIN", "PHAS", "UPH", "POL", "SMIT", "ISM", "REAL", "IMAG"
+        ] = VNA_DEFAULT_CHANNEL_FORMAT,
+    ) -> None:
+        """Set displayed S-parameter format."""
         self.write(f"CALC:FORM {form}")
 
-    def get_channel_format(self) -> object:
+    def get_channel_format(self) -> str:
         """Read current channel format from the device."""
         return self.query("CALC:FORM?", delay=0.05)
 
     def set_power(self, power: float = VNA_DEFAULT_POWER) -> None:
-        """Set power on the device.
-
-        Args:
-            power: Method argument.
-        """
+        """Set power on the device."""
         self.write(f"SOUR:POW {power}")
 
-    def get_power(self) -> object:
-        """Read current power from the device."""
-        return self.query("SOUR:POW?", delay=0.05)
+    def get_power(self) -> float:
+        """Read source power in dBm."""
+        return float(self.query("SOUR:POW?", delay=0.05))
 
     def get_start_frequency(self) -> float:
         """Read current start frequency from the device."""
@@ -117,32 +103,18 @@ class VNABlock(BaseInstrument):
         return float(self.query("SENS:FREQ:STOP?", delay=0.05))
 
     def set_start_frequency(self, freq: float) -> None:
-        """Set start frequency on the device.
-
-        Args:
-            freq: Method argument.
-        """
+        """Set start frequency on the device."""
         self.write(f"SENS:FREQ:STAR {freq}")
 
     def set_stop_frequency(self, freq: float) -> None:
-        """Set stop frequency on the device.
-
-        Args:
-            freq: Method argument.
-        """
+        """Set stop frequency on the device."""
         self.write(f"SENS:FREQ:STOP {freq}")
 
     def set_parameter(self, parameter: str = "S11", trace: str = "Trc1", channel: int = 1) -> None:
-        """Set parameter on the device.
-
-        Args:
-            parameter: Method argument.
-            trace: Method argument.
-            channel: Method argument.
-        """
+        """Set parameter on the device."""
         self.write(f"CALCulate{channel}:PARameter:DEFine {trace},{parameter}")
 
-    def get_parameter_catalog(self, channel: int = 1) -> Dict[str, str]:
+    def get_parameter_catalog(self, channel: int = 1) -> dict[str, str]:
         """Current catalog of parameters
         :returns
         Dict of Trace and Parameter map {"Trc1": "S11"}
@@ -154,10 +126,8 @@ class VNABlock(BaseInstrument):
         lst_params = [_ for _ in lst[1::2]]
         return dict(zip(lst_traces, lst_params))
 
-    def get_data(self) -> Dict:
-        """
-        Method to get reflection level from VNA
-        """
+    def get_data(self) -> VNATraceData | None:
+        """Return complex trace data for active parameter, or `None` on decode failure."""
         attempts = 5
         attempt = 0
         while attempt < attempts:
@@ -190,7 +160,7 @@ class VNABlock(BaseInstrument):
                     "parameter": s_param,
                     "power": power,
                 }
-        return {}
+        return None
 
 
 if __name__ == "__main__":

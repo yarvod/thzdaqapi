@@ -1,4 +1,4 @@
-from typing import Dict, Literal
+from typing import Any, Literal, TypedDict
 
 from thzdaqapi.settings import SOCKET
 from thzdaqapi.utils.classes import BaseInstrument
@@ -10,23 +10,27 @@ class TemperatureController(BaseInstrument):
     Default host 169.254.0.56
     """
 
+    class HeaterSetup(TypedDict):
+        resistance: int
+        max_current: int
+        max_user_current: float
+        current_or_power: int
+
+    class OutputMode(TypedDict):
+        mode: int
+        input: int
+        powerup_enable: int
+
     def __init__(
         self,
         host: str = "169.254.0.56",
         gpib: int = None,
         adapter: str = SOCKET,
-        delay: object = 0,
-        *args: object,
-        **kwargs: object,
+        delay: float = 0,
+        *args: Any,
+        **kwargs: Any,
     ) -> None:
-        """Initialize device instance and configure connection parameters.
-
-        Args:
-            host: Method argument.
-            gpib: Method argument.
-            adapter: Method argument.
-            delay: Method argument.
-        """
+        """Initialize LakeShore Model 336 transport settings."""
         super().__init__(host, gpib, adapter, *args, delay=delay, **kwargs)
 
     def idn(self) -> str:
@@ -58,16 +62,12 @@ class TemperatureController(BaseInstrument):
         """Read current temperature b from the device."""
         return float(self.query("KRDG? B"))
 
-    def get_heater_output(self, output: int = 1) -> object:
-        """Heater output in percent (%)"""
-        return self.query(f"HTR? {output}")
+    def get_heater_output(self, output: int = 1) -> float:
+        """Return heater output in percent for selected channel."""
+        return float(self.query(f"HTR? {output}"))
 
-    def get_heater_setup(self, output: int = 1) -> Dict:
-        """Read current heater setup from the device.
-
-        Args:
-            output: Method argument.
-        """
+    def get_heater_setup(self, output: int = 1) -> HeaterSetup:
+        """Return heater configuration dictionary for selected output."""
         response = self.query(f"HTRSET? {output}")
         response_lst = response.split(",")
         return {
@@ -76,7 +76,7 @@ class TemperatureController(BaseInstrument):
                 response_lst[1]
             ),  # 0 = User Specified, 1 = 0.707 A, 2 = 1 A, 3 = 1.141 A, 4 = 2 A
             "max_user_current": float(response_lst[2]),
-            "current/power": int(response_lst[3]),  # 1 = current, 2 = power
+            "current_or_power": int(response_lst[3]),  # 1 = current, 2 = power
         }
 
     def heater_setup(
@@ -87,15 +87,7 @@ class TemperatureController(BaseInstrument):
         max_user_current: float = 0,
         current_power: int = 1,  # 1 = current, 2 = power
     ) -> None:
-        """Execute `heater_setup` operation for this device.
-
-        Args:
-            output: Method argument.
-            resistance: Method argument.
-            max_current: Method argument.
-            max_user_current: Method argument.
-            current_power: Method argument.
-        """
+        """Execute `heater_setup` operation for this device."""
         self.write(f"HTRSET {output},{resistance},{max_current},{max_user_current},{current_power}")
 
     def get_heater_status(self, output: int = 1) -> int:
@@ -111,45 +103,23 @@ class TemperatureController(BaseInstrument):
         self.write(f"RANGE {output},{value}")
 
     def get_control_point(self, output: int = 1) -> float:
-        """Read current control point from the device.
-
-        Args:
-            output: Method argument.
-        """
+        """Read setpoint temperature for selected control output."""
         return float(self.query(f"SETP? {output}"))
 
     def set_control_point(self, value: float, output: int = 1) -> None:
-        """Set control point on the device.
-
-        Args:
-            value: Method argument.
-            output: Method argument.
-        """
+        """Set target setpoint temperature for selected output."""
         self.write(f"SETP {output},{value}")
 
     def get_manual_output(self, output: int = 1) -> float:
-        """Read current manual output from the device.
-
-        Args:
-            output: Method argument.
-        """
+        """Read manual heater output level in percent."""
         return float(self.query(f"MOUT? {output}"))
 
     def set_manual_output(self, value: float, output: int = 1) -> None:
-        """Set manual output on the device.
-
-        Args:
-            value: Method argument.
-            output: Method argument.
-        """
+        """Set manual heater output level in percent."""
         self.write(f"MOUT {output},{value}")
 
-    def get_out_mode(self, output: Literal[1, 2, 3, 4] = 1) -> dict:
-        """Read current out mode from the device.
-
-        Args:
-            output: Method argument.
-        """
+    def get_out_mode(self, output: Literal[1, 2, 3, 4] = 1) -> OutputMode:
+        """Read output control mode configuration."""
         res = self.query(f"OUTMODE? {output}")
         mode, input_, powerup_enable = res.split(",")
         return {
@@ -177,6 +147,7 @@ class TemperatureController(BaseInstrument):
         powerup_enable:
         0 = powerup enable off, 1 = powerup enable on
         """
+        self.write(f"OUTMODE {output},{mode},{input_},{powerup_enable}")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
 import logging
+from typing import Any
 
 from thzdaqapi import settings
 from thzdaqapi.utils.classes import BaseInstrument
@@ -17,21 +18,15 @@ class SignalGenerator(BaseInstrument):
         gpib: int = 19,
         adapter: str = settings.PROLOGIX_ETHERNET,
         port: int = 1234,
-        *args: object,
-        **kwargs: object,
+        *args: Any,
+        **kwargs: Any,
     ) -> None:
-        """Initialize device instance and configure connection parameters.
-
-        Args:
-            host: Method argument.
-            gpib: Method argument.
-            adapter: Method argument.
-            port: Method argument.
-        """
+        """Initialize device instance and configure connection parameters."""
         super().__init__(host=host, gpib=gpib, adapter=adapter, port=port, *args, **kwargs)
 
     def idn(self) -> str:
         """Return instrument identification string."""
+        assert self.adapter is not None, "Adapter couldn't be None"
         return self.adapter.query("*IDN?", eq_addr=self.gpib)
 
     def test(self) -> bool:
@@ -47,51 +42,43 @@ class SignalGenerator(BaseInstrument):
 
     def get_rf_output_state(self) -> bool:
         """Read current rf output state from the device."""
+        assert self.adapter is not None, "Adapter couldn't be None"
         return bool(int(self.adapter.query("OUTPut?", eq_addr=self.gpib)))
 
     def set_rf_output_state(self, value: bool) -> None:
-        """Set rf output state on the device.
-
-        Args:
-            value: Method argument.
-        """
+        """Set rf output state on the device."""
         output = 1 if value else 0
+        assert self.adapter is not None, "Adapter couldn't be None"
         self.adapter.write(f"OUTPut {output}", eq_addr=self.gpib)
 
     def get_frequency(self) -> float:
         """Read current frequency from the device."""
+        assert self.adapter is not None, "Adapter couldn't be None"
         return float(self.adapter.query(":FREQuency:FIXed? ", eq_addr=self.gpib))
 
     def set_frequency(self, value: float) -> None:
-        """Set frequency on the device.
-
-        Args:
-            value: Method argument.
-        """
+        """Set frequency on the device."""
+        assert self.adapter is not None, "Adapter couldn't be None"
         self.adapter.write(f":FREQuency:FIXed {value} ", eq_addr=self.gpib)
 
     def get_attenuation_level(self) -> float:
         """Read current attenuation level from the device."""
+        assert self.adapter is not None, "Adapter couldn't be None"
         return float(self.adapter.query(":POWer:ATTenuation?", eq_addr=self.gpib))
 
     def set_attenuation_level(self, value: float) -> None:
-        """Set attenuation level on the device.
-
-        Args:
-            value: Method argument.
-        """
+        """Set attenuation level on the device."""
+        assert self.adapter is not None, "Adapter couldn't be None"
         return self.adapter.write(f":POWer:ATTenuation {value}", eq_addr=self.gpib)
 
     def get_alc_level(self) -> float:
         """Read current alc level from the device."""
+        assert self.adapter is not None, "Adapter couldn't be None"
         return float(self.adapter.query(":POWer:ALC:LEVel?", eq_addr=self.gpib))
 
     def set_alc_level(self, value: float) -> None:
-        """Set alc level on the device.
-
-        Args:
-            value: Method argument.
-        """
+        """Set alc level on the device."""
+        assert self.adapter is not None, "Adapter couldn't be None"
         return self.adapter.write(f":POWer:ALC:LEVel {value}", eq_addr=self.gpib)
 
     def get_amplitude(self) -> float:
@@ -101,11 +88,7 @@ class SignalGenerator(BaseInstrument):
         return asc - attenuation
 
     def set_amplitude(self, value: float) -> None:
-        """Set amplitude on the device.
-
-        Args:
-            value: Method argument.
-        """
+        """Set amplitude on the device."""
         if value > 25:
             raise Exception("Value greater then 25 dBm unsupported!")
         k = int(round((abs(value) - 10) / 10))
@@ -118,59 +101,53 @@ class SignalGenerator(BaseInstrument):
         self.set_alc_level(alc)
 
     def set_power(self, value: float) -> None:
-        """Set power on the device.
-
-        Args:
-            value: Method argument.
-        """
+        """Set power on the device."""
+        assert self.adapter is not None, "Adapter couldn't be None"
         self.adapter.write(f"POW {value}dBm", eq_addr=self.gpib)
 
     def get_power(self) -> float:
         """Read current power from the device."""
+        assert self.adapter is not None, "Adapter couldn't be None"
         return float(self.adapter.query("POW?", eq_addr=self.gpib))
 
     def get_oem_status(self) -> str:
         """ON|OFF|NONE|REAR|FRONT"""
+        assert self.adapter is not None, "Adapter couldn't be None"
         return self.adapter.query(":SYSTem:OEMHead:SELect?", eq_addr=self.gpib)
 
     def set_oem_status(self, value: str) -> None:
         """ON|OFF|NONE|REAR|FRONT"""
+        assert self.adapter is not None, "Adapter couldn't be None"
         self.adapter.write(f":SYSTem:OEMHead:SELect {value}", eq_addr=self.gpib)
 
     def get_oem_frequency_start(self) -> float:
         """Read current oem frequency start from the device."""
+        assert self.adapter is not None, "Adapter couldn't be None"
         return float(self.adapter.query(":SYSTem:OEMHead:FREQuency:STARt?", eq_addr=self.gpib))
 
     def set_oem_frequency_start(self, value: float) -> None:
-        """Set oem frequency start on the device.
-
-        Args:
-            value: Method argument.
-        """
+        """Set oem frequency start on the device."""
+        assert self.adapter is not None, "Adapter couldn't be None"
         self.adapter.write(f":SYSTem:OEMHead:FREQuency:STARt {value}", eq_addr=self.gpib)
 
     def get_oem_frequency_stop(self) -> float:
         """Read current oem frequency stop from the device."""
+        assert self.adapter is not None, "Adapter couldn't be None"
         return float(self.adapter.query(":SYSTem:OEMHead:FREQuency:STOP?", eq_addr=self.gpib))
 
     def set_oem_frequency_stop(self, value: float) -> None:
-        """Set oem frequency stop on the device.
-
-        Args:
-            value: Method argument.
-        """
+        """Set oem frequency stop on the device."""
+        assert self.adapter is not None, "Adapter couldn't be None"
         self.adapter.write(f":SYSTem:OEMHead:FREQuency:STOP {value}", eq_addr=self.gpib)
 
     def get_oem_multiplier(self) -> float:
         """Read current oem multiplier from the device."""
+        assert self.adapter is not None, "Adapter couldn't be None"
         return float(self.adapter.query(":SYST:OEMH:FREQ:MULT?", eq_addr=self.gpib))
 
     def set_oem_multiplier(self, value: float) -> None:
-        """Set oem multiplier on the device.
-
-        Args:
-            value: Method argument.
-        """
+        """Set oem multiplier on the device."""
+        assert self.adapter is not None, "Adapter couldn't be None"
         self.adapter.write(f":SYST:OEMH:FREQ:MULT {value}", eq_addr=self.gpib)
 
 

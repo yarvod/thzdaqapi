@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Any, Literal
 
 from thzdaqapi.settings import SOCKET
 from thzdaqapi.utils.classes import BaseInstrument
@@ -13,8 +13,8 @@ class NRXPowerMeter(BaseInstrument):
         adapter: str = SOCKET,
         port: int = 5025,
         aperture_time: float = 50,
-        *args: object,
-        **kwargs: object,
+        *args: Any,
+        **kwargs: Any,
     ) -> None:
         """
         :param host:
@@ -41,13 +41,13 @@ class NRXPowerMeter(BaseInstrument):
         self.write("CONF1 -50,3,(@1)")
 
     @exception
-    def idn(self) -> object:
-        """Method to get power meter name"""
+    def idn(self) -> str:
+        """Return instrument identification string."""
         return self.query("*IDN?")
 
     @exception
-    def test(self) -> object:
-        """Method to test power meter"""
+    def test(self) -> str:
+        """Return device self-test response for `*TST?`."""
         return self.query("*TST?")
 
     @exception
@@ -56,8 +56,8 @@ class NRXPowerMeter(BaseInstrument):
         return float(self.query("READ?"))
 
     @exception
-    def get_conf(self) -> object:
-        """Get current power meter config"""
+    def get_conf(self) -> str:
+        """Return current measurement configuration."""
         return self.query("CONF?")
 
     @exception
@@ -98,16 +98,12 @@ class NRXPowerMeter(BaseInstrument):
         """
         self.write(f"CALC:APER {time / 1e3}")
 
-    def set_power_units(self, value: object = Literal["DBM", "DBUV", "W"]) -> None:
-        """Set power units on the device.
-
-        Args:
-            value: Method argument.
-        """
+    def set_power_units(self, value: Literal["DBM", "DBUV", "W"] = "DBM") -> None:
+        """Set power units (`DBM`, `DBUV`, `W`)."""
         self.write(f"UNIT1:POWer {value}")
 
-    def get_power_units(self) -> object:
-        """Read current power units from the device."""
+    def get_power_units(self) -> str:
+        """Read active power units."""
         return self.query("UNIT1:POWer?")
 
 

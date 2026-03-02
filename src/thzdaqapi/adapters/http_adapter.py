@@ -1,6 +1,7 @@
-import json
+from __future__ import annotations
+
 import logging
-from typing import Dict, Tuple
+from typing import Any
 
 import requests
 from requests import RequestException
@@ -9,49 +10,61 @@ logger = logging.getLogger(__name__)
 
 
 class HttpAdapter:
+    """HTTP JSON adapter used by REST-like devices."""
+
     schema = "http://"
 
     def __init__(
         self,
         host: str,
-        port: int = None,
-        *args,
-        **kwargs,
-    ):
+        port: int | None = None,
+        *args: Any,
+        **kwargs: Any,
+    ) -> None:
         self.host = host
         self.url = self.schema + self.host
-        if port:
+        if port is not None:
             self.url += f":{port}"
         self.headers = {"Content-Type": "application/json"}
-        self.timeout = kwargs.get("timeout", 10)
+        self.timeout = float(kwargs.get("timeout", 10))
 
-    def post(self, url: str, data: Dict = None) -> Tuple[int, Dict]:
+    def post(self, url: str, data: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
         full_url = self.url + url
         try:
             response = requests.post(
                 full_url,
-                data=json.dumps(data),
+                json=data,
                 headers=self.headers,
                 timeout=self.timeout,
             )
-        except (TimeoutError, RequestException, Exception) as e:
-            return 400, {"error": str(e)}
+        except (TimeoutError, RequestException) as exc:
+            return 400, {"error": str(exc)}
 
         try:
             response_dict = response.json()
-        except json.JSONDecodeError:
-            logger.error(f"[{self.__class__.__name__}.post] Json Decode Error")
+        except ValueError:
+            logger.error("[%s.post] Json Decode Error", self.__class__.__name__)
             return response.status_code, {"error": "Json Decode error"}
         return response.status_code, response_dict
 
-    def get(self, url: str, params: Dict = None) -> Tuple[int, Dict]:
+    def get(self, url: str, params: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
         full_url = self.url + url
-        response = requests.get(full_url, params=params, headers=self.headers, timeout=self.timeout)
+        try:
+            response = requests.get(
+                full_url,
+                params=params,
+                headers=self.headers,
+                timeout=self.timeout,
+            )
+        except (TimeoutError, RequestException) as exc:
+            return 400, {"error": str(exc)}
+
         try:
             response_dict = response.json()
-        except json.JSONDecodeError:
-            logger.error(f"[{self.__class__.__name__}.post] Json Decode Error")
+        except ValueError:
+            logger.error("[%s.get] Json Decode Error", self.__class__.__name__)
             return response.status_code, {"error": "Json Decode error"}
         return response.status_code, response_dict
 
-    def close(self): ...
+    def close(self) -> None:
+        return

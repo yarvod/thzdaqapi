@@ -1,8 +1,10 @@
+from __future__ import annotations
+
 from typing import Any
 
 
 class BaseType:
-    id: int = None
+    id: int | None = None
     _initial_data: Any = None
     _value: Any = None
     name: str = "base_type"
@@ -24,19 +26,19 @@ class BaseType:
         else:
             self._value = instance
 
-    def __str__(self) -> object:
+    def __str__(self) -> str:
         """Return textual type descriptor for this data wrapper."""
         return f"{self.__class__.__name__}"
 
     __repr__ = __str__
 
     @property
-    def value(self) -> object:
+    def value(self) -> bool | int | float | str:
         """Return parsed Python value."""
         return self.to_python(self._initial_data)
 
     @property
-    def value_device(self) -> object:
+    def value_device(self) -> str | None:
         """Return value converted for device protocol."""
         return self.to_device(self._value)
 
@@ -147,15 +149,17 @@ class BooleanNew(BaseType):
         """Convert device payload to a Python value."""
         if value == "0":
             return False
-        elif value == "1":
+        if value == "1":
             return True
+        raise ValueError(f"Unable to transform {value} to bool")
 
     def to_device(self, value: Any) -> str:
         """Convert Python value to device wire representation."""
         if value is True:
             return "1"
-        elif value is False:
+        if value is False:
             return "0"
+        raise ValueError(f"Unable to transform {value} to device boolean")
 
 
 class UShortInt(BaseType):

@@ -1,3 +1,5 @@
+from typing import Any
+
 from thzdaqapi import settings
 from thzdaqapi.utils.classes import BaseInstrument
 
@@ -9,21 +11,14 @@ class LockIn(BaseInstrument):
         gpib: int = 8,
         adapter: str = settings.PROLOGIX_ETHERNET,
         port: int = None,
-        *args: object,
-        **kwargs: object,
+        *args: Any,
+        **kwargs: Any,
     ) -> None:
-        """Initialize device instance and configure connection parameters.
-
-        Args:
-            host: Method argument.
-            gpib: Method argument.
-            adapter: Method argument.
-            port: Method argument.
-        """
+        """Initialize SR830 lock-in transport settings."""
         kwargs["port"] = port
         super().__init__(host, gpib, adapter, *args, **kwargs)
 
-    def idn(self) -> object:
+    def idn(self) -> str:
         """Return instrument identification string."""
         return self.query("*IDN?")
 

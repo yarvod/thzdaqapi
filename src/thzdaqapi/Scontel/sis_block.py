@@ -1,6 +1,6 @@
 import logging
 import time
-from typing import Optional, Union
+from typing import Any
 
 from thzdaqapi import settings
 from thzdaqapi.utils.classes import BaseInstrument
@@ -27,19 +27,9 @@ class SisBlock(BaseInstrument):
         ctrl_dev: str = DEFAULT_CTRL_DEV,
         offset_voltage: float = 0,
         offset_current: float = 0,
-        **kwargs: object,
+        **kwargs: Any,
     ) -> None:
-        """Initialize device instance and configure connection parameters.
-
-        Args:
-            host: Method argument.
-            port: Method argument.
-            adapter: Method argument.
-            bias_dev: Method argument.
-            ctrl_dev: Method argument.
-            offset_voltage: Method argument.
-            offset_current: Method argument.
-        """
+        """Initialize device instance and configure connection parameters."""
         super().__init__(host=host, gpib=0, adapter=adapter, port=port)
         self.bias_dev = bias_dev
         self.ctrl_dev = ctrl_dev
@@ -64,6 +54,8 @@ class SisBlock(BaseInstrument):
             result (str): Block answer
         """
         max_attempts = 3
+        if self.adapter is None:
+            raise RuntimeError("Adapter is not initialized")
         for attempt in range(1, max_attempts + 1):
             try:
                 self.adapter.write(cmd)
@@ -81,7 +73,7 @@ class SisBlock(BaseInstrument):
                 continue
         return ""
 
-    def get_ctrl_short_status(self) -> object:
+    def get_ctrl_short_status(self) -> str:
         """
         Method to get Short status for CTRL.
         Shorted = 1
@@ -89,7 +81,7 @@ class SisBlock(BaseInstrument):
         """
         return self.manipulate(f"CTRL:{self.ctrl_dev}:SHOR?")
 
-    def set_ctrl_short_status(self, status: str) -> object:
+    def set_ctrl_short_status(self, status: str) -> str:
         """
         Method to set Short status for CTRL.
         Shorted = 1
@@ -97,7 +89,7 @@ class SisBlock(BaseInstrument):
         """
         return self.manipulate(f"CTRL:{self.ctrl_dev}:SHOR {status}")
 
-    def get_bias_short_status(self) -> object:
+    def get_bias_short_status(self) -> str:
         """
         Method to get Short status for BIAS.
         Shorted = 1
@@ -105,7 +97,7 @@ class SisBlock(BaseInstrument):
         """
         return self.manipulate(f"BIAS:{self.bias_dev}:SHOR?")
 
-    def set_bias_short_status(self, status: str) -> object:
+    def set_bias_short_status(self, status: str) -> str:
         """
         Method to set Short status for BIAS.
         Shorted = 1
@@ -113,25 +105,25 @@ class SisBlock(BaseInstrument):
         """
         return self.manipulate(f"BIAS:{self.bias_dev}:SHOR {status}")
 
-    def get_bias_data(self) -> object:
+    def get_bias_data(self) -> str:
         """
         Method to get all data for BIAS.
         """
         return self.manipulate(f"BIAS:{self.bias_dev}:DATA?")
 
-    def get_ctrl_data(self) -> object:
+    def get_ctrl_data(self) -> str:
         """
         Method to get all data for CTRL.
         """
         return self.manipulate(f"CTRL:{self.ctrl_dev}:DATA?")
 
-    def test_bias(self) -> object:
+    def test_bias(self) -> str:
         """
         Method to get status bias dev.
         """
         return self.manipulate(f"GEN:{self.bias_dev}:STAT?")
 
-    def test_ctrl(self) -> object:
+    def test_ctrl(self) -> str:
         """
         Method to get status ctrl dev.
         """
@@ -147,15 +139,11 @@ class SisBlock(BaseInstrument):
         logger.info(f"[Block.test] CTRL test `{ctrl}`")
         return bias == "OK" and ctrl == "OK"
 
-    def set_ctrl_current(self, curr: float) -> object:
-        """Set ctrl current on the device.
-
-        Args:
-            curr: Method argument.
-        """
+    def set_ctrl_current(self, curr: float) -> str:
+        """Set ctrl current on the device."""
         return self.manipulate(f"CTRL:{self.ctrl_dev}:CURR {curr}")
 
-    def get_ctrl_current(self) -> Union[float, None]:
+    def get_ctrl_current(self) -> float | None:
         """Read current ctrl current from the device."""
         for attempt in range(1, 6):
             try:
@@ -165,7 +153,7 @@ class SisBlock(BaseInstrument):
                 continue
         return None
 
-    def get_bias_current(self) -> Union[float, None]:
+    def get_bias_current(self) -> float | None:
         """Read current bias current from the device."""
         for attempt in range(1, 6):
             try:
@@ -175,7 +163,7 @@ class SisBlock(BaseInstrument):
                 continue
         return None
 
-    def get_bias_voltage(self) -> Union[float, None]:
+    def get_bias_voltage(self) -> float | None:
         """Read current bias voltage from the device."""
         for attempt in range(1, 6):
             try:
@@ -186,11 +174,7 @@ class SisBlock(BaseInstrument):
         return None
 
     def set_bias_voltage(self, volt: float) -> None:
-        """Set bias voltage on the device.
-
-        Args:
-            volt: Method argument.
-        """
+        """Set bias voltage on the device."""
         for attempt in range(1, 6):
             status = self.manipulate(f"BIAS:{self.bias_dev}:VOLT {volt - self.offset_voltage}")
             if status == "OK":
@@ -212,19 +196,16 @@ class SisBlock(BaseInstrument):
         return float(self.manipulate(f"BIAS:{self.bias_dev}:CMRE?"))
 
     def set_bias_voltage_iterative(
-        self, desired_voltage: object, tolerance: object = 0.001, max_iterations: object = 500
-    ) -> Optional[float]:
-        """Set bias voltage iterative on the device.
-
-        Args:
-            desired_voltage: Method argument.
-            tolerance: Method argument.
-            max_iterations: Method argument.
-        """
+        self, desired_voltage: float, tolerance: float = 0.001, max_iterations: int = 500
+    ) -> float | None:
+        """Set bias voltage iterative on the device."""
         voltage_to_set = desired_voltage
         iteration = 0
 
         real_voltage = self.get_bias_voltage()
+        if real_voltage is None:
+            logger.error("Unable to read initial bias voltage")
+            return None
         logger.info(f"Real voltage {real_voltage * 1e3:.3f}")
 
         if abs(real_voltage - desired_voltage) <= tolerance * abs(desired_voltage):
@@ -237,6 +218,10 @@ class SisBlock(BaseInstrument):
             self.set_bias_voltage(voltage_to_set)
             time.sleep(1)
             real_voltage = self.get_bias_voltage()
+            if real_voltage is None:
+                logger.warning("Unable to read bias voltage; retrying")
+                iteration += 1
+                continue
             logger.info(f"Real voltage {real_voltage * 1e3:.3f}")
 
             if abs(real_voltage - desired_voltage) <= tolerance * abs(desired_voltage):

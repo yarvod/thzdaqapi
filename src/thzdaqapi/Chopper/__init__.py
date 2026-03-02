@@ -1,5 +1,5 @@
 import logging
-from typing import Union
+from typing import Any, Union
 
 from thzdaqapi.Chopper.chopper_ethernet import ChopperEthernet
 from thzdaqapi.Chopper.chopper_sync import Chopper
@@ -21,7 +21,7 @@ class ChopperManager:
     adapter = WAVESHARE_ETHERNET
 
     def init_adapter(
-        self, adapter: str = WAVESHARE_ETHERNET, *args: object, **kwargs: object
+        self, adapter: str = WAVESHARE_ETHERNET, *args: Any, **kwargs: Any
     ) -> ChopperAdapter:
         """Create and cache adapter instance.
 

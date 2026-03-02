@@ -1,4 +1,4 @@
-from typing import List
+from typing import Any
 
 from thzdaqapi import settings
 from thzdaqapi.utils.classes import BaseInstrument
@@ -16,19 +16,13 @@ class PowerSupplyDP832A(BaseInstrument):
         host: str = "169.254.0.14",
         gpib: int = None,
         adapter: str = settings.SOCKET,
-        *args: object,
-        **kwargs: object,
+        *args: Any,
+        **kwargs: Any,
     ) -> None:
-        """Initialize device instance and configure connection parameters.
-
-        Args:
-            host: Method argument.
-            gpib: Method argument.
-            adapter: Method argument.
-        """
+        """Initialize Rigol DP832A transport settings."""
         super().__init__(host, gpib, adapter, *args, **kwargs)
 
-    def idn(self) -> object:
+    def idn(self) -> str:
         """Return instrument identification string."""
         return self.query("*IDN?")
 
@@ -38,69 +32,37 @@ class PowerSupplyDP832A(BaseInstrument):
         return "TopBoard:PASS,BottomBoard:PASS,Fan:PASS" in result
 
     def set_current(self, channel: int, current: float) -> None:
-        """Set current on the device.
-
-        Args:
-            channel: Method argument.
-            current: Method argument.
-        """
+        """Set current on the device."""
         self.write(f":SOURce{channel}:CURRent {current}")
 
     def get_current(self, channel: int) -> float:
-        """Read current current from the device.
-
-        Args:
-            channel: Method argument.
-        """
+        """Read current current from the device."""
         return float(self.query(f":SOURce{channel}:CURRent?"))
 
     def set_voltage(self, channel: int, voltage: float) -> None:
-        """Set voltage on the device.
-
-        Args:
-            channel: Method argument.
-            voltage: Method argument.
-        """
+        """Set voltage on the device."""
         self.write(f":SOURce{channel}:VOLTage {voltage}")
 
     def get_voltage(self, channel: int) -> float:
-        """Read current voltage from the device.
-
-        Args:
-            channel: Method argument.
-        """
+        """Read current voltage from the device."""
         return float(self.query(f":SOURce{channel}:VOLTage?"))
 
-    def measure_all(self, channel: int) -> List[float]:
-        """
-        :param channel: channel id
-        :return: List of voltage, current, power values
-        """
+    def measure_all(self, channel: int) -> tuple[float, float, float]:
+        """Return measured `(voltage, current, power)` for selected channel."""
         response = self.query(f":MEAS:ALL? CH{channel}")
-        return [float(i) for i in response.split(",")]
+        voltage, current, power = [float(i) for i in response.split(",")]
+        return voltage, current, power
 
     def measure_current(self, channel: int) -> float:
-        """Measure current and return the latest reading.
-
-        Args:
-            channel: Method argument.
-        """
+        """Measure current and return the latest reading."""
         return float(self.query(f":MEAS:CURR? CH{channel}"))
 
     def measure_voltage(self, channel: int) -> float:
-        """Measure voltage and return the latest reading.
-
-        Args:
-            channel: Method argument.
-        """
+        """Measure voltage and return the latest reading."""
         return float(self.query(f":MEAS:VOLTage? CH{channel}"))
 
     def measure_power(self, channel: int) -> float:
-        """Measure power and return the latest reading.
-
-        Args:
-            channel: Method argument.
-        """
+        """Measure power and return the latest reading."""
         return float(self.query(f":MEAS:POWEr? CH{channel}"))
 
     def get_output(self, channel: int) -> str:

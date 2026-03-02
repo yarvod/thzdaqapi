@@ -1,7 +1,7 @@
 import json
 import logging
 import re
-from typing import Any, Dict, Union
+from typing import Any
 
 import serial
 
@@ -15,19 +15,14 @@ logger.setLevel(logging.INFO)
 
 class HiCube:
     def __init__(
-        self, port: str = "COM20", baudrate: int = 9600, *args: object, **kwargs: object
+        self, port: str = "COM20", baudrate: int = 9600, *args: Any, **kwargs: Any
     ) -> None:
-        """Initialize device instance and configure connection parameters.
-
-        Args:
-            port: Method argument.
-            baudrate: Method argument.
-        """
+        """Initialize device instance and configure connection parameters."""
         self.port = port
         self.baudrate = baudrate
         self.data_types = PFEIFFER_DATA_TYPES
         self.parameters = PFEIFFER_PARAMETERS
-        self.client: serial.Serial = None
+        self.client: serial.Serial | None = None
         self.init_client()
 
     def init_client(self) -> None:
@@ -46,6 +41,8 @@ class HiCube:
 
     def connect(self) -> bool:
         """Open connection to the device transport."""
+        if self.client is None:
+            raise RuntimeError("Client is not initialized")
         if not self.client.is_open:
             self.client.open()
         logger.info(f"[{[self.__class__.__name__]}.connect] Connected {self.client.is_open}")
@@ -53,19 +50,19 @@ class HiCube:
 
     def close(self) -> None:
         """Close connection to the device transport."""
-        self.client.close()
+        if self.client is not None and self.client.is_open:
+            self.client.close()
         logger.info(f"[{[self.__class__.__name__]}.close] Client closed")
 
     def __del__(self) -> None:
-        """Release underlying resources before object destruction."""
-        logger.info(f"[{[self.__class__.__name__]}.__del__] Instance deleted")
+        """Best-effort finalizer."""
+        try:
+            self.close()
+        except Exception:
+            pass
 
-    def parse_data(self, msg: str) -> Union[None, Dict]:
-        """Execute `parse_data` operation for this device.
-
-        Args:
-            msg: Method argument.
-        """
+    def parse_data(self, msg: str) -> dict[str, Any] | None:
+        """Execute `parse_data` operation for this device."""
         slave = msg[:3]
         reg = msg[5:8]
         parameter = next(filter(lambda x: x["number"] == reg, self.parameters.values()), None)
@@ -87,8 +84,10 @@ class HiCube:
         }
         return data
 
-    def read_data(self) -> Union[Dict, None]:
+    def read_data(self) -> dict[str, dict[str, dict[str, Any]]]:
         """Read data from the device interface."""
+        if self.client is None:
+            raise RuntimeError("Client is not initialized")
         raw_data = self.client.read(int(1.5 * 2048))
         print(f"[{self.__class__.__name__}.read_data] Raw Data {raw_data}")
         raw_data_decoded = raw_data.decode("ascii")
@@ -108,12 +107,7 @@ class HiCube:
         return full_data
 
     def get_query_telegram(self, reg: int, slv: int) -> str:
-        """Read current query telegram from the device.
-
-        Args:
-            reg: Method argument.
-            slv: Method argument.
-        """
+        """Read current query telegram from the device."""
         act = "00"
         command = f"{slv:03}{act:02}{reg:03}02=?"
         checksum = sum(ord(el) for el in command) % 256
@@ -121,24 +115,14 @@ class HiCube:
         telegram = "".join([str(ord(char)) for char in command])
         return telegram
 
-    def get_parameter(self, param: Union[str, int]) -> Dict:
-        """Read current parameter from the device.
-
-        Args:
-            param: Method argument.
-        """
+    def get_parameter(self, param: str | int) -> dict[str, Any] | None:
+        """Read current parameter from the device."""
         if isinstance(param, int):
             param = f"{param:03}"
         return next(filter(lambda x: x["number"] == param, self.parameters.values()), None)
 
-    def get_control_telegram(self, reg: str, data: Any, slv: str) -> Union[str, None]:
-        """Read current control telegram from the device.
-
-        Args:
-            reg: Method argument.
-            data: Method argument.
-            slv: Method argument.
-        """
+    def get_control_telegram(self, reg: str, data: Any, slv: str) -> str | None:
+        """Read current control telegram from the device."""
         act = "10"  # write holding register
         parameter = self.get_parameter(reg)
         if not parameter:
@@ -151,13 +135,10 @@ class HiCube:
         telegram = "".join([str(ord(char)) for char in command])
         return telegram
 
-    def get_data(self, reg: int, slv: int) -> object:
-        """Read current data from the device.
-
-        Args:
-            reg: Method argument.
-            slv: Method argument.
-        """
+    def get_data(self, reg: int, slv: int) -> dict[str, dict[str, dict[str, Any]]]:
+        """Read current data from the device."""
+        if self.client is None:
+            raise RuntimeError("Client is not initialized")
         telegram = self.get_query_telegram(reg=reg, slv=slv)
         self.client.write(telegram.encode("ascii"))
         raw_data = self.client.read(2 * 1024)

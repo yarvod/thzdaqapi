@@ -1,4 +1,4 @@
-from typing import List, Literal, Tuple
+from typing import Any, Literal
 
 import numpy as np
 
@@ -45,16 +45,10 @@ class SpectrumBlock(BaseInstrument):
         host: str,
         gpib: int = None,
         adapter: str = settings.PROLOGIX_ETHERNET,
-        *args: object,
-        **kwargs: object,
+        *args: Any,
+        **kwargs: Any,
     ) -> None:
-        """Initialize device instance and configure connection parameters.
-
-        Args:
-            host: Method argument.
-            gpib: Method argument.
-            adapter: Method argument.
-        """
+        """Initialize device instance and configure connection parameters."""
         if not kwargs.get("delay"):
             kwargs["delay"] = 0.2
         super().__init__(host, gpib, adapter, *args, **kwargs)
@@ -74,7 +68,7 @@ class SpectrumBlock(BaseInstrument):
             return False
         return True
 
-    def tst(self) -> object:
+    def tst(self) -> str:
         """Test function: 0 - Good, 1 - Bad"""
         return self.query("*TST?")
 
@@ -90,12 +84,8 @@ class SpectrumBlock(BaseInstrument):
         """Read current peak power from the device."""
         return float(self.query("CALC:MARK:Y?"))
 
-    def get_data(self, trace: str = "TRACE1") -> object:
-        """Read current data from the device.
-
-        Args:
-            trace: Method argument.
-        """
+    def get_data(self, trace: str = "TRACE1") -> list[float]:
+        """Return raw trace values for selected trace."""
         response = self.query(f":TRAC:DATA? {trace}", delay=0)
         points_raw = response.split(",")
         points = []
@@ -107,20 +97,14 @@ class SpectrumBlock(BaseInstrument):
         return points
 
     def get_trace_data(
-        self, trace: str = "TRACE1", start: float = None, stop: float = None
-    ) -> Tuple[List[float], List[float]]:
-        """Read current trace data from the device.
-
-        Args:
-            trace: Method argument.
-            start: Method argument.
-            stop: Method argument.
-        """
+        self, trace: str = "TRACE1", start: float | None = None, stop: float | None = None
+    ) -> tuple[list[float], list[float]]:
+        """Return `(power, frequency)` vectors for selected trace."""
         response = self.query(f":TRAC:DATA? {trace}", delay=0)
         points_raw = response.split(",")
-        if not start:
+        if start is None:
             start = self.get_start_frequency()
-        if not stop:
+        if stop is None:
             stop = self.get_stop_frequency()
         frequency_list = np.linspace(start, stop, len(points_raw))
         frequency_indxs = []
@@ -131,7 +115,7 @@ class SpectrumBlock(BaseInstrument):
                 frequency_indxs.append(i)
             except ValueError:
                 continue
-        return points, frequency_list[frequency_indxs]
+        return points, frequency_list[frequency_indxs].tolist()
 
     def set_video_bw(self, value: float) -> None:
         """Set video Bandwidth
@@ -149,11 +133,12 @@ class SpectrumBlock(BaseInstrument):
         bw = self.available_video_bw_list[min_ind]
         self.write(f":BWIDth:RESolution {bw}kHz")
 
-    def set_video_bw_auto(self, value: bool) -> object:
+    def set_video_bw_auto(self, value: bool) -> None:
         """True - ON, False - OFF"""
         if value:
-            return self.query(":BWIDth:VIDeo:AUTO ON")
-        return self.query(":BWIDth:VIDeo:AUTO OFF")
+            self.write(":BWIDth:VIDeo:AUTO ON")
+            return
+        self.write(":BWIDth:VIDeo:AUTO OFF")
 
     def set_start_frequency(self, value: float) -> None:
         """value in Hz"""
@@ -189,7 +174,7 @@ class SpectrumBlock(BaseInstrument):
         """value in Hz"""
         return float(self.query(":FREQuency:SPAN?"))
 
-    def get_average_mode(self) -> object:
+    def get_average_mode(self) -> str:
         """Read current average mode from the device."""
         return self.query("AVER:TYPE?")
 

@@ -18,14 +18,7 @@ class ChopperEthernet(Chopper):
         baudrate: int = 9600,
         slave_address: int = 1,
     ) -> None:
-        """Initialize device instance and configure connection parameters.
-
-        Args:
-            host: Method argument.
-            port: Method argument.
-            baudrate: Method argument.
-            slave_address: Method argument.
-        """
+        """Initialize device instance and configure connection parameters."""
         super().__init__(host, port, baudrate, slave_address)
 
     def init_client(self) -> None:

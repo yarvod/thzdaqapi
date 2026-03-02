@@ -1,9 +1,11 @@
+from __future__ import annotations
+
 import logging
 import sys
+from typing import Any, Protocol, TypeAlias, runtime_checkable
 
 from serial.tools.list_ports import main as list_ports
 
-from thzdaqapi.adapters.http_adapter import HttpAdapter
 from thzdaqapi.settings import ADAPTERS, HTTP, SERIAL
 from thzdaqapi.utils.exceptions import DeviceConnectionError
 from thzdaqapi.utils.functions import import_class
@@ -11,7 +13,28 @@ from thzdaqapi.utils.functions import import_class
 logger = logging.getLogger(__name__)
 
 
+@runtime_checkable
+class _GridHttpAdapter(Protocol):
+    def post(self, url: str, data: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]: ...
+
+    def close(self) -> None: ...
+
+
+@runtime_checkable
+class _GridSerialAdapter(Protocol):
+    def write(self, cmd: str, **kwargs: Any) -> None: ...
+
+    def query(self, cmd: str, **kwargs: Any) -> str: ...
+
+    def close(self) -> None: ...
+
+
+GridAdapter: TypeAlias = _GridHttpAdapter | _GridSerialAdapter
+
+
 class GridDevice:
+    """Control Arduino grid rotation over HTTP or serial transport."""
+
     DEFAULT_HOST = "169.254.0.52"
 
     def __init__(
@@ -19,100 +42,118 @@ class GridDevice:
         host: str = DEFAULT_HOST,
         adapter: str = HTTP,
         current_angle: float = 0.0,
-        *args: object,
-        **kwargs: object,
+        *args: Any,
+        **kwargs: Any,
     ) -> None:
-        """Initialize grid device and current in-memory angle.
-
-        Args:
-            host: IP/hostname of the grid controller.
-            adapter: Transport type (`HTTP` or `SERIAL`).
-            current_angle: Initial angle used as in-memory reference point.
-        """
         self.host = host
         self.adapter_name = adapter
         self.current_angle = float(current_angle)
-        self.adapter = HttpAdapter(host=host)
-        if self.adapter is None:
-            self._set_adapter(adapter, *args, **kwargs)
         self.finish = False
+        self.adapter: GridAdapter | None = None
+        self._set_adapter(adapter, *args, **kwargs)
 
-    def _set_adapter(self, adapter: str, *args, **kwargs) -> None:
-        """Execute `_set_adapter` operation for this device.
-
-        Args:
-            adapter: Method argument.
-        """
+    def _set_adapter(self, adapter: str, *args: Any, **kwargs: Any) -> None:
         adapter_path = ADAPTERS.get(adapter)
-        try:
-            adapter_class = import_class(adapter_path)
-            self.adapter = adapter_class(host=self.host, *args, **kwargs)
-        except (ImportError, ImportWarning) as e:
-            logger.error(f"[{self.__class__.__name__}._set_adapter] {e}")
+        if adapter_path is None:
+            raise ValueError(f"Unsupported adapter for GridDevice: {adapter}")
+
+        adapter_class = import_class(adapter_path)
+        if adapter == SERIAL:
+            # For serial adapter `host` represents serial port path.
+            instance = adapter_class(port=self.host, *args, **kwargs)
+        else:
+            instance = adapter_class(host=self.host, *args, **kwargs)
+
+        if adapter == SERIAL and not isinstance(instance, _GridSerialAdapter):
+            raise TypeError(
+                f"Serial grid adapter `{instance.__class__.__name__}` has invalid interface"
+            )
+        if adapter == HTTP and not isinstance(instance, _GridHttpAdapter):
+            raise TypeError(
+                f"HTTP grid adapter `{instance.__class__.__name__}` has invalid interface"
+            )
+        self.adapter = instance
 
     def rotate(
         self, angle: float = 90, finish: bool = False, relative: bool = False
-    ) -> None | float:
+    ) -> float | None:
         """Rotate grid and update in-memory angle.
 
         Args:
-            angle: Target angle in degrees (absolute by default).
-            finish: Stop flag for long-running scenarios.
-            relative: If `True`, `angle` is treated as delta from current position.
+            angle: Target angle (absolute by default).
+            finish: Stop flag for long-running scripts.
+            relative: Interpret `angle` as delta from current angle.
         """
         if self.finish:
-            return
+            return None
 
         target_angle = self.current_angle + angle if relative else angle
-        angle_to_rotate = target_angle - self.current_angle
-        if abs(angle_to_rotate) < 1e-12:
+        delta = target_angle - self.current_angle
+        if abs(delta) < 1e-12:
             return self.current_angle
 
         if self.adapter_name == SERIAL:
-            # Serial firmware expects absolute angle command.
-            self.adapter.write(f"{target_angle}\n".encode())
+            if self.adapter is None:
+                raise RuntimeError("Grid adapter is not initialized")
+            self.adapter.write(str(target_angle))
             self.current_angle = float(target_angle)
             return self.current_angle
-        elif self.adapter_name == HTTP:
-            status, _ = self.adapter.post(url="/rotate", data={"angle": angle_to_rotate})
+
+        if self.adapter_name == HTTP:
+            if self.adapter is None:
+                raise RuntimeError("Grid adapter is not initialized")
+            status, _ = self.adapter.post(url="/rotate", data={"angle": delta})
             if status == 200:
                 self.current_angle = float(target_angle)
                 return self.current_angle
-        self.finish = finish
 
-    def rotate_relative(self, delta_angle: float) -> None | float:
-        """Rotate by relative delta from the in-memory current angle."""
+        self.finish = finish
+        return None
+
+    def rotate_relative(self, delta_angle: float) -> float | None:
+        """Rotate by a relative delta from current in-memory angle."""
         return self.rotate(angle=delta_angle, relative=True)
 
     def test(self) -> bool:
-        """Simple test func"""
+        """Check communication with the grid controller."""
         if self.adapter_name == SERIAL:
             try:
-                self.adapter.write("test\n".encode())
-                response = self.adapter.readline().decode(encoding="utf-8").rstrip()
-                return response == "OK"
-            except Exception as e:
-                logger.error(f"[{self.__class__.__name__}.test] {e}")
-                raise DeviceConnectionError(str(e))
+                if self.adapter is None:
+                    raise RuntimeError("Grid adapter is not initialized")
+                response = self.adapter.query("test", buffer_size=128).strip()
+                return response.upper() == "OK"
+            except Exception as exc:
+                logger.error("[%s.test] %s", self.__class__.__name__, exc)
+                raise DeviceConnectionError(str(exc)) from exc
+
         if self.adapter_name == HTTP:
             try:
-                status, response = self.adapter.post(url="/test", data={})
+                if self.adapter is None:
+                    raise RuntimeError("Grid adapter is not initialized")
+                status, _ = self.adapter.post(url="/test", data={})
                 return status == 200
-            except Exception as e:
-                logger.error(f"[{self.__class__.__name__}.test] {e.__str__()}")
-                raise DeviceConnectionError(str(e))
+            except Exception as exc:
+                logger.error("[%s.test] %s", self.__class__.__name__, exc)
+                raise DeviceConnectionError(str(exc)) from exc
+
+        raise ValueError(f"Unsupported adapter: {self.adapter_name}")
 
     @staticmethod
     def scan_ports() -> None:
-        """Execute `scan_ports` operation for this device."""
         list_ports()
 
-    def __del__(self) -> None:
-        """Release underlying resources before object destruction."""
-        self.adapter.close()
+    def close(self) -> None:
+        if self.adapter is not None and hasattr(self.adapter, "close"):
+            self.adapter.close()
+
+    def __del__(self) -> None:  # pragma: no cover - best effort
+        try:
+            self.close()
+        except Exception:
+            pass
 
 
 if __name__ == "__main__":
     angle = float(sys.argv[1])
     ard = GridDevice()
-    ard.rotate(10, angle)
+    ard.rotate(angle, relative=True)

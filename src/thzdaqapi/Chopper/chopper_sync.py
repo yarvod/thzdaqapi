@@ -1,6 +1,6 @@
 import logging
 import time
-from typing import Optional, Union
+from typing import Any
 
 from pymodbus.client import ModbusSerialClient as ModbusClient
 
@@ -12,35 +12,27 @@ class Chopper:
 
     def __init__(
         self,
-        host: str = None,
-        port: Union[str, int] = DEFAULT_SERIAL_PORT,
+        host: str | None = None,
+        port: str | int = DEFAULT_SERIAL_PORT,
         baudrate: int = 9600,
         slave_address: int = 1,
-        *args: object,
-        **kwargs: object,
+        *args: Any,
+        **kwargs: Any,
     ) -> None:
-        """Initialize device instance and configure connection parameters.
-
-        Args:
-            host: Method argument.
-            port: Method argument.
-            baudrate: Method argument.
-            slave_address: Method argument.
-        """
+        """Initialize device instance and configure connection parameters."""
         self.host = host
         self.port = port
         self.baudrate = baudrate
         self.slave_address = slave_address
-        self.client: Optional[ModbusClient] = None
+        self.client: ModbusClient
         self.init_client()
 
         self.frequency = 1
 
     def init_client(self) -> None:
-        """Execute `init_client` operation for this device."""
-        if self.client is not None:
-            if self.client.connected:
-                self.client.close()
+        """Initialize or reinitialize Modbus serial client."""
+        if hasattr(self, "client") and self.client.connected:
+            self.client.close()
         self.client = ModbusClient(
             port=self.port,
             baudrate=self.baudrate,
@@ -50,58 +42,58 @@ class Chopper:
         )
 
     def connect(self) -> bool:
-        """Open connection to the device transport."""
+        """Open serial connection and return active state."""
         if not self.client.connected:
             self.client.connect()
         logger.debug(f"[{[self.__class__.__name__]}.connect] Connected {self.client.connected}")
         return self.client.connected
 
     def close(self) -> None:
-        """Close connection to the device transport."""
-        self.client.close()
-        logger.debug(f"[{[self.__class__.__name__]}.close] Client closed")
+        """Close serial connection."""
+        if self.client.connected:
+            self.client.close()
+            logger.debug(f"[{[self.__class__.__name__]}.close] Client closed")
 
     def __del__(self) -> None:
-        """Release underlying resources before object destruction."""
-        logger.debug(f"[{[self.__class__.__name__]}.__del__] Instance deleted")
+        """Best-effort finalizer."""
+        try:
+            self.close()
+        except Exception:
+            pass
 
     def save_parameters_to_eeprom(self) -> None:
         """Execute `save_parameters_to_eeprom` operation for this device."""
         self.client.write_register(address=int(0x1801), value=int(0x2211), slave=self.slave_address)
 
-    def motor_direction(self, param: object) -> None:
-        """Execute `motor_direction` operation for this device.
-
-        Args:
-            param: Method argument.
-        """
+    def motor_direction(self, param: int) -> None:
+        """Execute `motor_direction` operation for this device."""
         self.client.write_register(address=int(0x007), value=int(param), slave=self.slave_address)
 
-    def jog_speed(self, param: object) -> None:
-        """Execute `jog_speed` operation for this device.
-
-        Args:
-            param: Method argument.
-        """
+    def jog_speed(self, param: int) -> None:
+        """Execute `jog_speed` operation for this device."""
         self.client.write_register(address=int(0x01E1), value=int(param), slave=self.slave_address)
 
-    def jog_acc_dec_time(self, param: object) -> None:
-        """Execute `jog_acc_dec_time` operation for this device.
-
-        Args:
-            param: Method argument.
-        """
+    def jog_acc_dec_time(self, param: int) -> None:
+        """Execute `jog_acc_dec_time` operation for this device."""
         self.client.write_register(address=int(0x01E7), value=int(param), slave=self.slave_address)
 
-    def jogCW(self) -> None:
-        """Execute `jogCW` operation for this device."""
+    def jog_cw(self) -> None:
+        """Start jog movement in clockwise direction."""
         self.client.write_register(address=int(0x1801), value=int(0x4001), slave=self.slave_address)
-        logger.debug("jogCW")
+        logger.debug("jog_cw")
+
+    def jog_ccw(self) -> None:
+        """Start jog movement in counter-clockwise direction."""
+        self.client.write_register(address=int(0x1801), value=int(0x4002), slave=self.slave_address)
+        logger.debug("jog_ccw")
+
+    def jogCW(self) -> None:
+        """Backward-compatible alias for :meth:`jog_cw`."""
+        self.jog_cw()
 
     def jogCCW(self) -> None:
-        """Execute `jogCCW` operation for this device."""
-        self.client.write_register(address=int(0x1801), value=int(0x4002), slave=self.slave_address)
-        logger.debug("jogCCW")
+        """Backward-compatible alias for :meth:`jog_ccw`."""
+        self.jog_ccw()
 
     def emergency_stop(self) -> None:
         """Execute `emergency_stop` operation for this device."""
@@ -189,11 +181,7 @@ class Chopper:
 
     # Constant speed
     def set_frequency(self, frequency: float = 1) -> None:
-        """Set frequency on the device.
-
-        Args:
-            frequency: Method argument.
-        """
+        """Set frequency on the device."""
         self.frequency = frequency  # Hz
         omega = frequency * 60
         self.client.write_register(address=int(0x620B), value=int(omega), slave=self.slave_address)
@@ -251,11 +239,7 @@ class Chopper:
             time.sleep(0.1)
 
     def go_to_pos(self, pulse: int) -> None:
-        """Execute `go_to_pos` operation for this device.
-
-        Args:
-            pulse: Method argument.
-        """
+        """Execute `go_to_pos` operation for this device."""
         starting_address = int(0x6219)
         registers = self.client.convert_to_registers(
             value=pulse, data_type=self.client.DATATYPE.INT32

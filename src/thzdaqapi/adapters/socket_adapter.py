@@ -1,124 +1,117 @@
+from __future__ import annotations
+
 import logging
 import socket
 import time
-from typing import Union
+from typing import Any
 
-from thzdaqapi.utils.classes import InstrumentAdapterInterface
 from thzdaqapi.utils.exceptions import DeviceConnectionError
 
 logger = logging.getLogger(__name__)
 
 
-class SocketAdapter(InstrumentAdapterInterface):
+class SocketAdapter:
+    """TCP socket adapter for SCPI-like command exchange."""
+
     def __init__(
         self,
         host: str,
         port: int,
         timeout: float = 2,
         delay: float = 0.4,
-        *args,
-        **kwargs,
-    ):
-        self.socket = None
+        *args: Any,
+        **kwargs: Any,
+    ) -> None:
+        self.socket: socket.socket | None = None
         self.host = host
         self.port = int(port)
-        self.timeout = 0
+        self.timeout = timeout
         self.delay = delay
         self.init(timeout)
 
-    def init(self, timeout: float = 2):
-        if self.socket is None:
-            logger.info(f"[{self.__class__.__name__}.init]Socket is None, creating ...")
-            self.socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP)
-        else:
-            logger.info(
-                f"[{self.__class__.__name__}.init]Socket is already existed, connecting ..."
-            )
+    def init(self, timeout: float = 2) -> None:
+        """Recreate and connect socket."""
+        self.close()
+        self.socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP)
         self.connect(timeout)
 
-    def connect(self, timeout: float = 2):
+    def connect(self, timeout: float = 2) -> None:
+        """Connect to host:port."""
+        if self.socket is None:
+            self.socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP)
         self.set_timeout(timeout)
         try:
             self.socket.connect((self.host, self.port))
             logger.info(
-                f"[{self.__class__.__name__}.connect]Socket has been connected {self.socket}."
+                "[%s.connect] Connected to %s:%s", self.__class__.__name__, self.host, self.port
             )
-        except (OSError, TimeoutError) as e:
-            logger.error(f"[{self.__class__.__name__}.connect] Error: {e}")
-            raise DeviceConnectionError("Unable to connect socket")
+        except (OSError, TimeoutError) as exc:
+            logger.error("[%s.connect] Error: %s", self.__class__.__name__, exc)
+            raise DeviceConnectionError("Unable to connect socket") from exc
 
-    def is_socket_closed(self) -> Union[bool, None]:
-        try:
-            # this will try to read bytes without blocking and also without removing them from buffer (peek only)
-            data = self.socket.recv(16)
-            if len(data) == 0:
-                logger.info(f"[{self.__class__.__name__}.is_socket_closed] Socket is closed")
-                return True
-        except BlockingIOError:
-            logger.info(
-                f"[{self.__class__.__name__}.is_socket_closed] BlockingIOError, socket is opened"
-            )
-            return False  # socket is open and reading from it would block
-        except ConnectionResetError:
-            logger.info(
-                f"[{self.__class__.__name__}.is_socket_closed] ConnectionResetError, socket is closed"
-            )
-            return True  # socket was closed for some other reason
-        except Exception as e:
-            logger.error(
-                f"[{self.__class__.__name__}.is_socket_closed] Unexpected exception '{e}', socket status is undefined"
-            )
-            return None
-        logger.info(f"[{self.__class__.__name__}.is_socket_closed] Socket is opened")
-        return False
-
-    def close(self):
+    def is_socket_closed(self) -> bool | None:
+        """Try to detect socket state without consuming receive buffer."""
         if self.socket is None:
-            logger.warning(f"[{self.__class__.__name__}.close] Socket is None")
-            return
-        self.socket.close()
-        logger.info(f"[{self.__class__.__name__}.close] Socket has been closed.")
+            return True
+        try:
+            data = self.socket.recv(16, socket.MSG_DONTWAIT | socket.MSG_PEEK)
+            return len(data) == 0
+        except BlockingIOError:
+            return False
+        except ConnectionResetError:
+            return True
+        except Exception as exc:  # pragma: no cover - diagnostic helper
+            logger.error("[%s.is_socket_closed] %s", self.__class__.__name__, exc)
+            return None
 
-    def write(self, cmd: str, **kwargs):
+    def close(self) -> None:
+        if self.socket is None:
+            return
+        try:
+            self.socket.close()
+        finally:
+            self.socket = None
+
+    def write(self, cmd: str, **kwargs: Any) -> None:
         self._send(cmd)
 
-    def read(self, num_bytes=1024, **kwargs):
+    def read(self, num_bytes: int = 1024, **kwargs: Any) -> str:
         return self._recv(num_bytes)
 
-    def query(self, cmd: str, buffer_size=1024 * 1024, delay: float = 0, **kwargs):
+    def query(
+        self,
+        cmd: str,
+        buffer_size: int = 1024 * 1024,
+        delay: float = 0,
+        **kwargs: Any,
+    ) -> str:
         self.write(cmd, **kwargs)
-        if delay:
-            time.sleep(delay)
-        elif self.delay:
-            time.sleep(self.delay)
+        wait = delay if delay > 0 else self.delay
+        if wait > 0:
+            time.sleep(wait)
         return self.read(num_bytes=buffer_size)
 
-    def set_timeout(self, timeout):
-        if timeout < 1e-3 or timeout > 3:
-            raise ValueError("Timeout must be >= 1e-3 (1ms) and <= 3 (3s)")
-
+    def set_timeout(self, timeout: float) -> None:
+        if timeout <= 0:
+            raise ValueError("Timeout must be positive")
         self.timeout = timeout
+        if self.socket is None:
+            raise RuntimeError("Socket is not initialized")
         self.socket.settimeout(self.timeout)
 
-    def _send(self, value):
-        encoded_value = ("%s\n" % value).encode("ascii")
-        self.socket.sendall(encoded_value)
+    def _send(self, value: str) -> None:
+        if self.socket is None:
+            raise RuntimeError("Socket is not initialized")
+        self.socket.sendall(f"{value}\n".encode("ascii"))
 
-    def _recv(self, byte_num):
+    def _recv(self, byte_num: int) -> str:
+        if self.socket is None:
+            raise RuntimeError("Socket is not initialized")
         value = self.socket.recv(byte_num)
-        return value.decode("ascii").rstrip()
+        return value.decode("ascii", errors="ignore").rstrip()
 
-    def __del__(self):
-        self.close()
-
-
-if __name__ == "__main__":
-    print("IP address:")
-    h = input()
-    print("Port:")
-    p = int(input())
-    print("Cmd:")
-    cmd = input()
-    sock = SocketAdapter(host=h, port=p)
-    sock.connect()
-    print(sock.query(cmd))
+    def __del__(self) -> None:  # pragma: no cover - best-effort finalizer
+        try:
+            self.close()
+        except Exception:
+            pass
