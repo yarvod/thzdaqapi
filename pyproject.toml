@@ -1,0 +1,76 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "thzdaqapi"
+version = "0.1.0"
+description = "Python API for THzDAQ laboratory instruments"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [
+  { name = "THzDAQ Team" }
+]
+keywords = ["instrument-control", "gpib", "modbus", "lab-automation", "thz"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering"
+]
+dependencies = [
+  "numpy>=1.26",
+  "pymodbus>=3.8",
+  "pyserial>=3.5",
+  "python-dotenv>=1.0",
+  "requests>=2.31"
+]
+
+[project.optional-dependencies]
+dev = [
+  "build>=1.2",
+  "pre-commit>=3.8",
+  "pytest>=8.2",
+  "ruff>=0.8",
+  "twine>=6.0"
+]
+
+[project.urls]
+Homepage = "https://github.com/yarvod/thzdaqapi"
+Repository = "https://github.com/yarvod/thzdaqapi"
+Issues = "https://github.com/yarvod/thzdaqapi/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/thzdaqapi"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "src/thzdaqapi",
+  "tests",
+  "docs",
+  ".github/workflows",
+  "README.md",
+  "LICENSE",
+  "pyproject.toml"
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+ignore = ["E501", "F401", "F403"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
